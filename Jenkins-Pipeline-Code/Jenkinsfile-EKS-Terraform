@@ -1,72 +1,142 @@
-properties([
-    parameters([
-        string(defaultValue: 'variables.tfvars', description: 'Specify the file name', name: 'File-Name'),
-        choice(choices: ['plan', 'apply', 'destroy'], description: 'Select Terraform action', name: 'Terraform-Action')
-    ])
-])
 
 pipeline {
     agent any
+
+    parameters {
+        string(
+            name: 'File-Name',
+            defaultValue: 'variables.tfvars',
+            description: 'Terraform variable file name'
+        )
+
+        choice(
+            name: 'Terraform-Action',
+            choices: ['plan', 'apply', 'destroy'],
+            description: 'Select Terraform action'
+        )
+    }
+
     stages {
+
         stage('Checkout from Git') {
             steps {
-                git branch: 'master', url: 'https://github.com/AmanPathak-DevOps/End-to-End-Kubernetes-DevSecOps-Tetris-Project.git'
+                git branch: 'main',
+                    url: 'https://github.com/princedholariya456-rgb/secops-pipeline.git'
             }
         }
+
         stage('Initializing Terraform') {
             steps {
-                withAWS(credentials: 'aws-key', region: 'us-east-1') {
-                dir('EKS-TF') {
-                    script {
-                        sh 'terraform init'
+                withAWS(
+                    credentials: 'aws-key',
+                    region: 'ap-south-1'
+                ) {
+                    dir('EKS-TF') {
+                        sh 'terraform init -input=false'
                     }
-                }
                 }
             }
         }
+
         stage('Validate Terraform Code') {
             steps {
-                withAWS(credentials: 'aws-key', region: 'us-east-1') {
-                dir('EKS-TF') {
-                    script {
+                withAWS(
+                    credentials: 'aws-key',
+                    region: 'ap-south-1'
+                ) {
+                    dir('EKS-TF') {
+                        sh 'terraform fmt -check -recursive'
                         sh 'terraform validate'
                     }
                 }
-                }
             }
         }
-        stage('Terraform Plan') {
-            steps {
-                withAWS(credentials: 'aws-key', region: 'us-east-1') {
-                dir('EKS-TF') {
-                    script {
-                        sh "terraform plan -var-file=${params.'File-Name'}"
-                    }
-                }
-                }
-            }
-        }
+
         stage('Terraform Action') {
             steps {
-                withAWS(credentials: 'aws-key', region: 'us-east-1') {
                 script {
-                    echo "${params.'Terraform-Action'}"
-                    dir('EKS-TF') {
-                        script {
-                            if (params.'Terraform-Action' == 'plan') {
-                                sh "terraform plan -var-file=${params.'File-Name'}"
-                            } else if (params.'Terraform-Action' == 'apply') {
-                                sh "terraform apply -auto-approve -var-file=${params.'File-Name'}"
-                            } else if (params.'Terraform-Action' == 'destroy') {
-                                sh "terraform destroy -auto-approve -var-file=${params.'File-Name'}"
+
+                    def tfvars = params['File-Name']
+                    def action = params['Terraform-Action']
+
+                    // Validate the variable filename
+                    if (!(tfvars ==~ /[A-Za-z0-9._-]+\.tfvars/)) {
+                        error 'Invalid Terraform variable filename'
+                    }
+
+                    withAWS(
+                        credentials: 'aws-key',
+                        region: 'ap-south-1'
+                    ) {
+
+                        dir('EKS-TF') {
+
+                            if (!fileExists(tfvars)) {
+                                error "Variable file not found: ${tfvars}"
+                            }
+
+                            if (action == 'plan') {
+
+                                sh """
+                                    terraform plan \
+                                    -input=false \
+                                    -var-file='${tfvars}'
+                                """
+
+                            } else if (action == 'apply') {
+
+                                sh """
+                                    terraform plan \
+                                    -input=false \
+                                    -out=tfplan \
+                                    -var-file='${tfvars}'
+                                """
+
+                                input(
+                                    message: 'Review the Terraform plan. Do you want to APPLY these changes?',
+                                    ok: 'Approve Apply'
+                                )
+
+                                sh 'terraform apply -input=false tfplan'
+
+                            } else if (action == 'destroy') {
+
+                                sh """
+                                    terraform plan \
+                                    -destroy \
+                                    -input=false \
+                                    -out=tfplan \
+                                    -var-file='${tfvars}'
+                                """
+
+                                input(
+                                    message: 'WARNING: This will destroy infrastructure. Do you want to continue?',
+                                    ok: 'Approve Destroy'
+                                )
+
+                                sh 'terraform apply -input=false tfplan'
+
                             } else {
-                                error "Invalid value for Terraform-Action: ${params.'Terraform-Action'}"
+                                error "Invalid Terraform action: ${action}"
                             }
                         }
                     }
                 }
-                }
             }
+        }
+    }
+
+    post {
+        success {
+            echo 'Terraform pipeline completed successfully!'
+        }
+
+        failure {
+            echo 'Terraform pipeline failed. Check Console Output.'
+        }
+
+        always {
+            echo 'Terraform pipeline execution finished.'
         }
     }
 }
