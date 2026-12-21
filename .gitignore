@@ -1,0 +1,11 @@
+# Terraform generated files
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+./Jenkins-Server-TF/.terraform
+# Terraform lock file should normally be committed
+# .terraform.lock.hcl
+EOF
