@@ -14,7 +14,11 @@ pipeline {
         }
         stage('Checkout from Git') {
             steps {
+<<<<<<< HEAD
                 git branch: 'main', url: 'https://github.com/princedholariya456-rgb/secops-pipeline.git'
+=======
+                git branch: 'master', url: 'https://github.com/princedholariya456-rgb/secops-pipeline.git'
+>>>>>>> 0973f217b0acbaa707c03932dd82837cc4105fc0
             }
         }
         stage('Sonarqube Analysis') {
@@ -85,7 +89,11 @@ pipeline {
         }
         stage('Checkout Code') {
             steps {
+<<<<<<< HEAD
                 git branch: 'main', url: 'https://github.com/princedholariya456-rgb/secops-pipeline.git'
+=======
+                git branch: 'master', url: 'https://github.com/princedholariya456-rgb/secops-pipeline.git'
+>>>>>>> 0973f217b0acbaa707c03932dd82837cc4105fc0
             }
         }
         stage('Update Deployment file') {
